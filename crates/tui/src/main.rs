@@ -13,6 +13,7 @@ use tempfile::NamedTempFile;
 use wait_timeout::ChildExt;
 
 mod acp_server;
+mod acp_server_enhanced;
 mod artifacts;
 mod audit;
 mod auto_reasoning;
@@ -421,6 +422,9 @@ struct ServeArgs {
     /// Start ACP server over stdio for editor clients such as Zed
     #[arg(long)]
     acp: bool,
+    /// Use enhanced ACP server with full tool support (file, shell, etc.)
+    #[arg(long)]
+    acp_enhanced: bool,
     /// Bind host for HTTP server (default localhost)
     #[arg(long, default_value = "127.0.0.1")]
     host: String,
@@ -733,12 +737,12 @@ async fn main() -> Result<()> {
                 let workspace = cli.workspace.clone().unwrap_or_else(|| {
                     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
                 });
-                let selected_modes = [args.mcp, args.http, args.acp]
+                let selected_modes = [args.mcp, args.http, args.acp, args.acp_enhanced]
                     .into_iter()
                     .filter(|selected| *selected)
                     .count();
                 if selected_modes != 1 {
-                    bail!("Choose exactly one server mode: --mcp, --http, or --acp");
+                    bail!("Choose exactly one server mode: --mcp, --http, --acp, or --acp-enhanced");
                 }
                 if args.mcp {
                     mcp_server::run_mcp_server(workspace)
@@ -762,6 +766,10 @@ async fn main() -> Result<()> {
                     let config = load_config_from_cli(&cli)?;
                     let model = config.default_model();
                     acp_server::run_acp_server(config, model, workspace).await
+                } else if args.acp_enhanced {
+                    let config = load_config_from_cli(&cli)?;
+                    let model = config.default_model();
+                    acp_server_enhanced::run_enhanced_acp_server(config, model, workspace).await
                 } else {
                     unreachable!("server mode count checked above")
                 }
